@@ -30,17 +30,9 @@
         system = darwinSystem;
       };
 
-      # Guix (from unstable) for the dev shell on Linux.
+      # Guix (from unstable) for the system module.
       linuxSystem = "x86_64-linux";
       linuxPkgs = nixpkgs.legacyPackages.${linuxSystem};
-      guixPkgs = import nixpkgs {
-        system = linuxSystem;
-        overlays = [
-          (final: prev: {
-            guix = nixpkgs-unstable.legacyPackages.${prev.stdenv.hostPlatform.system}.guix;
-          })
-        ];
-      };
     in {
       nixosConfigurations.buildcorsair = nixpkgs.lib.nixosSystem {
         system = linuxSystem;
@@ -79,18 +71,6 @@
       };
 
       devShells.${linuxSystem} = {
-        guix = guixPkgs.mkShell {
-          packages = with guixPkgs; [
-            guix
-            git
-            fish
-          ];
-          shellHook = ''
-            export PATH="${guixPkgs.guix}/bin:$PATH"
-            exec ${guixPkgs.fish}/bin/fish -l
-          '';
-        };
-
         # Libraries for a local Bitcoin Core build (`cmake -B build` from
         # ~/source/bitcoin). gcc and cmake are already user packages; this shell
         # puts the libraries on CMake's search path. clang and llvm are the same

@@ -22,10 +22,11 @@
   '';
 
   # Absolute flake paths so these work from ~/source/bitcoin, not only from
-  # this repo. The Guix shell's hook already execs fish; the Bitcoin shell
-  # does not, so the alias starts fish itself.
+  # this repo. The Bitcoin shell's hook does not exec fish, so the alias
+  # starts fish itself. There is no guix dev shell: guix comes from the system
+  # profile and `contrib/guix/guix-build` is hermetic (time-machine + container).
   home.file.".config/fish/conf.d/30-devshells.fish".text = ''
     alias bitcoin-shell "nix develop /home/max/source/nix#bitcoin -c fish"
-    alias guix-shell "nix develop /home/max/source/nix#guix"
   '';
+
 }
