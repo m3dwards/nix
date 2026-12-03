@@ -1,11 +1,15 @@
 { pkgs, lib, config, hermes-agent, nixpkgs-cursor, ... }:
 let
-  # cursor-cli is unfree. This import is per-platform so the same module
-  # works for buildcorsair (x86_64-linux) and the Mac (aarch64-darwin).
-  cursorPkgs = import nixpkgs-cursor {
+  # cursor-cli and antigravity-cli (agy) are unfree and only in unstable. This
+  # import is per-platform so the same module works for buildcorsair
+  # (x86_64-linux) and the Mac (aarch64-darwin).
+  agentPkgs = import nixpkgs-cursor {
     system = pkgs.stdenv.hostPlatform.system;
     config.allowUnfreePredicate = pkg:
-      nixpkgs-cursor.lib.getName pkg == "cursor-cli";
+      builtins.elem (nixpkgs-cursor.lib.getName pkg) [
+        "cursor-cli"
+        "antigravity-cli"
+      ];
   };
 
   # Secrets stay outside the Nix store. Create/maintain this file yourself
@@ -19,9 +23,9 @@ in
     hermes-agent.homeManagerModules.default
   ];
 
-  home.packages = [
-    cursorPkgs.cursor-cli
-  ];
+  home.packages = [ agentPkgs.cursor-cli ]
+    # The Antigravity CLI is a Linux-side agent client; the Mac keeps cursor.
+    ++ lib.optionals pkgs.stdenv.isLinux [ agentPkgs.antigravity-cli ];
 
   programs.hermes-agent.enable = true;
 
@@ -114,4 +118,35 @@ in
     [Service]
     Environment=PATH=/run/current-system/sw/bin:/etc/profiles/per-user/${config.home.username}/bin:${lib.makeBinPath [ config.services.hermes-agent.package pkgs.bashInteractive pkgs.coreutils pkgs.git pkgs.systemd ]}
   '';
+
+  # Antigravity Remote Control, always on so the server can be driven from
+  # antigravity.google.com (or the phone) with no terminal open. `agy
+  # remote-control start` would be the vendor way, but it writes this unit by
+  # hand with ExecStart pinned to the store path of the agy binary that ran
+  # it: the next switch makes that path stale and a later GC deletes it, which
+  # takes the daemon down without a word. Declaring the unit here re-points
+  # ExecStart at the current generation on every switch instead. Consequence:
+  # sign in with plain `agy`, do not run `remote-control start` (it would
+  # fight this unit), and the daemon connects on its next restart.
+  systemd.user.services.antigravity-cli-daemon = lib.mkIf pkgs.stdenv.isLinux {
+    Unit = {
+      Description = "Antigravity remote-control daemon (Gemini 4 Neon)";
+      After = [ "network-online.target" ];
+      Wants = [ "network-online.target" ];
+    };
+    Service = {
+      # `serve` is the daemon entrypoint the vendor's own unit runs.
+      ExecStart = "${agentPkgs.antigravity-cli}/bin/agy remote-control serve";
+      WorkingDirectory = config.home.homeDirectory;
+      # The user manager's default PATH carries no nix profile, and the agents
+      # the daemon runs shell out to git and ripgrep.
+      Environment = [
+        "PATH=/run/current-system/sw/bin:/etc/profiles/per-user/${config.home.username}/bin:${lib.makeBinPath [ pkgs.coreutils pkgs.git pkgs.ripgrep ]}"
+      ];
+      # Signed out or offline is a retry, not a dead service.
+      Restart = "always";
+      RestartSec = 15;
+    };
+    Install.WantedBy = [ "default.target" ];
+  };
 }

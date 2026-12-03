@@ -4,8 +4,9 @@
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.05";
     nixpkgs-unstable.url = "github:NixOS/nixpkgs/nixos-unstable";
-    # Current cursor-cli. Separate from nixpkgs-unstable so the Guix pin
-    # does not move; nixos-26.05 still has the May 2026 CLI.
+    # Current cursor-cli and antigravity-cli (the `agy` agent CLI). Separate from
+    # nixpkgs-unstable so the Guix pin does not move; nixos-26.05 still has the
+    # May 2026 CLI.
     nixpkgs-cursor.url = "github:NixOS/nixpkgs/nixos-unstable";
     hermes-agent.url = "github:NousResearch/hermes-agent";
     home-manager = {
