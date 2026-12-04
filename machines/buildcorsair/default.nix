@@ -36,6 +36,37 @@
   # `python`/`python3` unusable (home-manager's python3.13 still works).
   programs.nix-ld.enable = true;
 
+  # Libraries for the generic (non-NixOS) ELFs Hermes downloads itself. The
+  # automation Chromium that pm stages under ~/.hermes/tools is a Playwright
+  # browser: it wants /lib64/ld-linux and these sonames, and dies with exit
+  # 127 ("libglib-2.0.so.0: cannot open shared object file") without them.
+  # lib.getLib matters: glib's default output is its -bin, so a bare `glib`
+  # contributes no libraries to the loader path.
+  programs.nix-ld.libraries = map lib.getLib (with pkgs; [
+    glib
+    nss
+    nspr
+    at-spi2-atk
+    at-spi2-core
+    dbus
+    cups
+    expat
+    libxcb
+    libxkbcommon
+    alsa-lib
+    mesa
+    libgbm
+    libX11
+    libXext
+    cairo
+    pango
+    systemd
+    libXcomposite
+    libXdamage
+    libXfixes
+    libXrandr
+  ]);
+
   # Locale / time / keyboard.
   time.timeZone = "Europe/London";
   i18n.defaultLocale = "en_GB.UTF-8";
